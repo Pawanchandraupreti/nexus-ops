@@ -88,6 +88,31 @@ Recovery requests require `Authorization: Bearer <AIOPS_OPERATOR_TOKEN>` and JSO
 
 ## Demonstration workflow
 
+### Start three real, isolated failure scenarios
+
+These disposable Python containers create real Docker states and log records; they do not insert mock incidents into PostgreSQL. They cover an application startup exception, an unhealthy service caused by a simulated downstream database outage, and high memory use from an intentionally oversized in-memory cache. The memory demo is limited to 192 MiB.
+
+With the main local dashboard stack already running, run from the repository root in PowerShell. The demo image uses the already-built local backend image, so it adds no Docker Hub dependency:
+
+```powershell
+docker compose -f examples/demo/compose.yaml -p aiops-demo up --build -d
+docker compose -f examples/demo/compose.yaml -p aiops-demo ps
+Start-Sleep -Seconds 20
+Invoke-RestMethod http://localhost:5175/api/v1/incidents?limit=100 | Select-Object container_name, category, severity, status
+```
+
+Expected new incident categories are `container_stopped` for `aiops-demo-exception`, `container_unhealthy` for `aiops-demo-unhealthy`, and `memory_threshold` for `aiops-demo-memory`. Detection time depends on the monitoring interval and Docker health-check retries. Review the incidents, captured logs and AI diagnoses in the dashboard. AI analysis requires a valid Gemini key.
+
+Recovery remains allowlist-controlled. To try it with disposable containers only, add the exact names to `RECOVERY_ALLOWED_CONTAINER_NAMES` in `.env`, restart the backend, and use the Recovery page with the configured operator token. Remove those names from the allowlist immediately after the exercise.
+
+Stop and remove only the demo containers/network with:
+
+```powershell
+docker compose -f examples/demo/compose.yaml -p aiops-demo down
+```
+
+The incidents remain in PostgreSQL as history; their sanitized logs are still viewable. The shared `aiops-demo-failure:local` image can be removed after the exercise with `docker image rm aiops-demo-failure:local` if no demo container is using it.
+
 First configure the test target name (e.g. `aiops-demo`) in `RECOVERY_ALLOWED_CONTAINER_NAMES`, the operator token, and optionally the Gemini key in `.env`, then restart Compose. Use a throwaway container only; do not allowlist important workloads for a demo.
 
 1. **Normal operation:** create a test container with a health check and inspect the dashboard container table, host/container metrics, `GET /api/v1/monitoring`, and `docker compose logs -f backend`.

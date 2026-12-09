@@ -6,6 +6,17 @@
 - The local backend Dockerfile normalizes the entrypoint to LF before making it executable. `.gitattributes` also enforces LF checkout for shell scripts.
 - Verification passed: Compose reports PostgreSQL, backend and frontend healthy; `/health` and `/health/db` return `ok`; dashboard returns HTTP 200; live monitoring reports Docker available and discovers 21 containers.
 
+## Demo incident cleanup and scenarios
+
+- Removed 7 incidents whose names matched the project’s explicit `aiops-stage<number>-...` acceptance/demo naming convention; PostgreSQL cascaded only their linked analysis and recovery records.
+- Removed the four remaining stopped matching test containers (`aiops-stage3-acceptance`, `aiops-stage4-acceptance`, `aiops-stage5-acceptance`, `aiops-stage7-demo`); inspection confirmed none had mounted volumes.
+- Added reproducible Docker demo workloads under `examples/demo`: startup exception, unhealthy simulated dependency, and memory-threshold scenarios. These use real Docker container states/logs, not inserted incident fixtures; the memory workload has a 192 MiB container limit.
+- Other Docker stacks and unrelated stopped containers/images were left intact pending review because the local inventory includes other project names and persistent database containers.
+- Verification passed: the demo stack created live `container_stopped` (captured traceback), `container_unhealthy` (HTTP 503 simulated database dependency), and `memory_threshold` (90.3% of 192 MiB) incidents in PostgreSQL; all are visible through the dashboard API.
+- A Gemini request for the exception sample returned a schema mismatch (HTTP 502); the underlying incident data/logs and monitoring still work. AI analysis for these samples needs a provider/schema retry or a manual Analyze action.
+- Removed two additional old random-name containers (`silly_pare`, `htht`), their incident rows, their now-unreferenced Ubuntu/Apache images, and two unused AIOps build images. Docker image storage decreased from 21.81 GB to 21.04 GB; the running local app and demo images remain available.
+- Preserved four other stopped containers and their incidents: two PostgreSQL containers have data volumes, one is a user Compose website, and one is labeled as a DevSecOps training app. Their purpose/data should be confirmed before removal. Most other large unreferenced images are also labeled for separate projects and remain untouched.
+
 ## Current stage: Stage 7 — Complete Project Integration and Deployment (complete)
 
 ### Delivered
