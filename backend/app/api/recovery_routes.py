@@ -8,6 +8,7 @@ from pydantic import SecretStr
 
 from app.core.config import Settings, get_settings
 from app.schemas.incidents import RecoveryAttemptRead, RecoveryRequest
+from app.security import SESSION_COOKIE_NAME, valid_dashboard_session
 from app.services.incidents import IncidentStore
 from app.services.remediation import (
     RecoveryNotFound,
@@ -24,6 +25,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def authenticated_operator(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     settings: Annotated[Settings, Depends(get_settings)],
+    request: Request = None,
 ) -> str:
     expected: SecretStr | None = settings.aiops_operator_token
     if expected is None or not expected.get_secret_value():
@@ -31,8 +33,11 @@ def authenticated_operator(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Recovery authentication is not configured",
         )
+    cookie_session_valid = bool(
+        request and valid_dashboard_session(request.cookies.get(SESSION_COOKIE_NAME), settings)
+    )
     supplied = credentials.credentials if credentials is not None else ""
-    if (
+    if not cookie_session_valid and (
         credentials is None
         or credentials.scheme.lower() != "bearer"
         or not secrets.compare_digest(supplied, expected.get_secret_value())

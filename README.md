@@ -148,3 +148,46 @@ Commit `.env.example`, application source, migrations, tests and documentation. 
 - Production HTTPS, external secret management, rate limiting, alert delivery, long-term metric retention, and DB backup/restore automation should be added for multi-user/public deployments.
 
 Suggested future stages: OIDC/RBAC and per-user audit identity; CI build/test workflow; metrics retention and export; alert integrations; production TLS and secret-manager deployment; Ollama provider; Docker socket proxy; load and failure-injection tests.
+
+## Render free-tier demonstration deployment
+
+The `render-deploy` Git branch contains a single Docker image that builds the React dashboard and serves it from FastAPI, plus a Render Blueprint (`render.yaml`) for a free web service and private free PostgreSQL database. The cloud service uses the injected `PORT`, runs Alembic migrations at startup, and reports database readiness at `/health/db`.
+
+This is a **limited public demo**, not a production deployment or full-functionality replacement for local Compose. Render cannot access the Docker Engine running on your computer. The cloud dashboard therefore cannot monitor your local containers or restart them; the recovery allowlist is empty and no Docker socket is mounted. Host metrics, when available, describe only the Render service container. Keep real workloads and sensitive logs out of this demo. Render's free web service can sleep after 15 minutes without inbound traffic and takes time to wake; free PostgreSQL is limited to 1 GB, expires after 30 days, has no backups, and may restart. Free resources do not meet production availability or durability requirements. See [Render's free instance limits](https://render.com/docs/free) and [PostgreSQL backup limits](https://render.com/docs/postgresql-backups).
+
+### Publish and create the Render resources (Windows PowerShell)
+
+1. Create a **private, empty** GitHub repository. This workspace has no Git remote yet. Ensure `.env` remains ignored; only `.env.example` belongs in Git.
+2. From the project root, push both branches after reviewing the commit contents:
+
+   ```powershell
+   git status --short
+   git switch render-deploy
+   git add .dockerignore render.yaml README.md PROJECT_STATUS.md docker-compose.yml .env.example backend frontend
+   git diff --cached --stat
+   git diff --cached --check
+   git commit -m "Prepare secured Render demo deployment"
+   git remote add origin https://github.com/<your-account>/<your-private-repo>.git
+   git push -u origin local-working render-deploy
+   ```
+
+   If a remote named `origin` already exists, inspect it with `git remote -v` and update the URL only if it is your intended private repository. Never use `git add .env`.
+3. In Render, choose **New → Blueprint**, connect that private repository, and select the `render-deploy` branch. Review `render.yaml` and confirm both resources are on the Free plan before creating them. Render builds the Dockerfile from the repository root context.
+4. Render generates `AIOPS_OPERATOR_TOKEN`. Copy it into a password manager when Render first displays it; use it to sign in to the dashboard. If it is no longer available, rotate it in the Render environment settings and redeploy.
+5. Gemini diagnosis is optional. Before enabling it, rotate any key used for local development, then add the fresh key as `GEMINI_API_KEY` in the Render service's secret environment settings. Do not add the value to Git, a URL, frontend settings or chat. Without this key, monitoring UI still loads but diagnosis requests cannot contact Gemini.
+6. Open the Render service URL. Sign in with the generated operator token. The dashboard auth cookie is HTTP-only, same-site strict and secure on Render; API routes and monitoring WebSocket snapshots require the session. Health checks and the authentication endpoints remain public. The recovery allowlist is intentionally empty, and the backend accepts no shell commands.
+
+### Return to the local working version
+
+Deployment work lives on `render-deploy`; the committed pre-deployment snapshot is `local-working`. To return to the local Compose version at any time:
+
+```powershell
+git switch local-working
+docker compose up --build -d
+```
+
+Return to deployment work with `git switch render-deploy`. Each branch retains its own files and commits. Do not merge the deployment branch into `local-working` unless you intentionally want those changes there.
+
+### Cloud capability boundary
+
+The full monitoring-to-recovery acceptance workflow remains the **local Docker Compose** deployment described above. A hosted version that securely monitors/restarts a local or remote Docker Engine requires a separately designed, authenticated outbound agent with narrowly scoped operations; exposing the Docker socket or an unauthenticated control port is unsafe. A reliable production cloud deployment also needs paid compute, durable PostgreSQL with backups, TLS, rate limiting, identity-based authorization and an operational secret-rotation process. Render's free tier cannot meet those guarantees.

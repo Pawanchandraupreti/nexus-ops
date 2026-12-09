@@ -1,6 +1,32 @@
 # Project Status
 
-## Current stage: Stage 7 — Complete Project Integration and Deployment (complete)
+## Current stage: Render deployment preparation (complete; not yet published)
+
+### Branch safety
+
+- `local-working` preserves the Stage 7 local Compose implementation at baseline commit `0a4bf02` (`Baseline working local AIOps project`). Switch to this branch to continue local usage.
+- `render-deploy` is isolated for cloud deployment changes. It has not been pushed because no GitHub remote is configured.
+- `.env` is excluded by `.gitignore`; deployment configuration uses Render-generated secrets and environment settings.
+
+### Render branch work
+
+- Added a multi-stage Dockerfile that builds and serves the React UI from FastAPI, uses Render's `PORT`, applies database migrations at startup, and normalizes Render PostgreSQL URLs to Psycopg 3.
+- Added a Render Blueprint for a Free web service and private Free PostgreSQL database.
+- Added signed, expiring HttpOnly dashboard sessions for public hosting; the Render dashboard build requires login and the API plus monitoring WebSocket are session-protected.
+- Kept the cloud recovery allowlist empty and did not mount a Docker socket. Consequently the free cloud demo does not control or observe the user's local Docker Engine.
+- Documented branch switching, private GitHub setup, Render setup, secret handling, free-tier limitations and cloud capability boundaries in README.
+- Added tests for the deployment database URL and signed dashboard session validation.
+
+### Pending verification and external setup
+
+- Backend tests: 42 passed; Ruff checks passed.
+- Frontend tests: 1 passed; TypeScript production build passed (existing Recharts bundle-size advisory remains).
+- Render Docker image built successfully with the exact `render.yaml` Dockerfile and root context. Local Compose configuration validation passed.
+- Git diff whitespace validation passed; `.env` and backend `.venv` are ignored and were not staged.
+- A private GitHub repository/remote and Render account authorization are required to publish and deploy. No cloud URL exists yet.
+- Render free PostgreSQL is temporary and unbacked; the public cloud version is demonstration-only and cannot satisfy full monitoring/recovery parity.
+
+## Local project status: Stage 7 — complete
 
 ### Delivered
 

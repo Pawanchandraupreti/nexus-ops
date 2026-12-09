@@ -5,7 +5,9 @@ import docker
 from docker.errors import DockerException, NotFound
 from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 
+from app.core.config import get_settings
 from app.schemas.monitoring import ContainerMetrics, HostMetrics, MonitoringSnapshot
+from app.security import SESSION_COOKIE_NAME, valid_dashboard_session
 from app.services.log_processing import sanitize_and_filter_logs
 from app.services.monitoring import MonitoringService
 
@@ -78,6 +80,12 @@ async def host_metrics(request: Request) -> HostMetrics:
 
 @router.websocket("/ws/monitoring")
 async def monitoring_updates(websocket: WebSocket) -> None:
+    settings = get_settings()
+    if settings.dashboard_auth_required and not valid_dashboard_session(
+        websocket.cookies.get(SESSION_COOKIE_NAME), settings
+    ):
+        await websocket.close(code=1008)
+        return
     service: MonitoringService = websocket.app.state.monitoring_service
     queue = await service.subscribe()
     try:

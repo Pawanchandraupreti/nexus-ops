@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     recovery_allowed_container_names: str = ""
     recovery_health_timeout_seconds: int = Field(default=45, ge=5, le=300)
     recovery_health_poll_seconds: float = Field(default=1.0, ge=0.2, le=10)
+    dashboard_auth_required: bool = False
 
     model_config = SettingsConfigDict(env_file=ROOT_ENV, env_file_encoding="utf-8", extra="ignore")
 

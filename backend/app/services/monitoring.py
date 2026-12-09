@@ -199,7 +199,13 @@ class MonitoringService:
                         stats = container.stats(stream=False)
                         cpu_percent = self._cpu_percent(stats)
                         memory_usage, memory_limit, memory_percent = self._memory_metrics(stats)
-                    except Exception as exc:
+                    except (
+                        DockerException,
+                        AttributeError,
+                        KeyError,
+                        TypeError,
+                        ValueError,
+                    ) as exc:
                         # Docker Desktop proxies and daemon versions can return malformed
                         # stats payloads for individual containers. Keep discovery and
                         # incident detection available even when one metric sample fails.

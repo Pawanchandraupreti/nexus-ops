@@ -1,16 +1,22 @@
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.analysis_routes import router as analysis_router
 from app.api.analytics_routes import router as analytics_router
+from app.api.auth_routes import router as auth_router
 from app.api.incident_routes import router as incident_router
 from app.api.monitoring_routes import router as monitoring_router
 from app.api.recovery_routes import router as recovery_router
 from app.api.routes import router
 from app.core.config import get_settings
 from app.db.session import SessionLocal
+from app.security import SESSION_COOKIE_NAME, valid_dashboard_session
 from app.services.ai.analysis import AIAnalysisService, IncidentAnalysisStore
 from app.services.ai.gemini import GeminiAnalysisProvider
 from app.services.incidents import IncidentDetectionService, IncidentStore
@@ -71,3 +77,33 @@ app.include_router(incident_router)
 app.include_router(analysis_router)
 app.include_router(recovery_router)
 app.include_router(analytics_router)
+app.include_router(auth_router)
+
+# The Render image includes the Vite build so the dashboard and API share one
+# origin. Local Docker Compose continues to serve the UI from its Nginx service.
+static_dir = os.environ.get("AIOPS_STATIC_DIR")
+if static_dir and (Path(static_dir) / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="dashboard")
+
+
+@app.middleware("http")
+async def protect_dashboard_api(request, call_next):
+    if not settings.dashboard_auth_required:
+        return await call_next(request)
+
+    path = request.url.path
+    public_paths = {
+        "/health",
+        "/health/db",
+        "/api/v1/auth/login",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/session",
+        "/docs",
+        "/openapi.json",
+        "/redoc",
+    }
+    if path in public_paths or not path.startswith("/api/"):
+        return await call_next(request)
+    if not valid_dashboard_session(request.cookies.get(SESSION_COOKIE_NAME), settings):
+        return JSONResponse(status_code=401, content={"detail": "Dashboard login required"})
+    return await call_next(request)
