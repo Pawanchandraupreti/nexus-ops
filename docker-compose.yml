@@ -1,0 +1,72 @@
+name: nexus-ops
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aiops}
+      POSTGRES_USER: ${POSTGRES_USER:-aiops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5442}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-aiops}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@db:5432/${POSTGRES_DB:-aiops}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:5175,http://127.0.0.1:5175}
+      MONITORING_INTERVAL_SECONDS: ${MONITORING_INTERVAL_SECONDS:-5}
+      CPU_THRESHOLD_PERCENT: ${CPU_THRESHOLD_PERCENT:-85}
+      MEMORY_THRESHOLD_PERCENT: ${MEMORY_THRESHOLD_PERCENT:-85}
+      RESOURCE_THRESHOLD_CONSECUTIVE_SAMPLES: ${RESOURCE_THRESHOLD_CONSECUTIVE_SAMPLES:-2}
+      INCIDENT_LOG_TAIL_LINES: ${INCIDENT_LOG_TAIL_LINES:-200}
+      INCIDENT_CORRELATION_WINDOW_SECONDS: ${INCIDENT_CORRELATION_WINDOW_SECONDS:-300}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
+      AI_ANALYSIS_MAX_RETRIES: ${AI_ANALYSIS_MAX_RETRIES:-2}
+      AI_ANALYSIS_TIMEOUT_SECONDS: ${AI_ANALYSIS_TIMEOUT_SECONDS:-30}
+      AIOPS_OPERATOR_TOKEN: ${AIOPS_OPERATOR_TOKEN:-}
+      RECOVERY_OPERATOR_NAME: ${RECOVERY_OPERATOR_NAME:-local-operator}
+      RECOVERY_ALLOWED_CONTAINER_NAMES: ${RECOVERY_ALLOWED_CONTAINER_NAMES:-}
+      RECOVERY_HEALTH_TIMEOUT_SECONDS: ${RECOVERY_HEALTH_TIMEOUT_SECONDS:-45}
+      RECOVERY_HEALTH_POLL_SECONDS: ${RECOVERY_HEALTH_POLL_SECONDS:-1}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-5175}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/_frontend_health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
