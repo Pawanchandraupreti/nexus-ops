@@ -6,7 +6,9 @@ COPY app ./app
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY entrypoint.sh ./entrypoint.sh
-RUN pip install --no-cache-dir . && chmod +x /app/entrypoint.sh
+RUN sed -i 's/\r$//' /app/entrypoint.sh \
+    && pip install --no-cache-dir . \
+    && chmod +x /app/entrypoint.sh
 EXPOSE 8000
 CMD ["/app/entrypoint.sh"]
 

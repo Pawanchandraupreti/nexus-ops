@@ -1,5 +1,11 @@
 # Project Status
 
+## Local startup fix (2026-12-09)
+
+- Fixed the Docker backend startup failure on Windows checkouts: Docker had copied a CRLF `entrypoint.sh`, causing the Linux container to fail with `exec /app/entrypoint.sh: no such file or directory`.
+- The local backend Dockerfile normalizes the entrypoint to LF before making it executable. `.gitattributes` also enforces LF checkout for shell scripts.
+- Verification passed: Compose reports PostgreSQL, backend and frontend healthy; `/health` and `/health/db` return `ok`; dashboard returns HTTP 200; live monitoring reports Docker available and discovers 21 containers.
+
 ## Current stage: Stage 7 — Complete Project Integration and Deployment (complete)
 
 ### Delivered
